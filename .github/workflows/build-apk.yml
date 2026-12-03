@@ -16,8 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-
-      - uses: android-actions/setup-android@v3
+          
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -25,7 +24,7 @@ jobs:
 
       - name: Create and build the app
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+                    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
           mkdir -p "$RUNNER_TEMP/rbfreshmart-app"
           cd "$RUNNER_TEMP/rbfreshmart-app"
