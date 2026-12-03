@@ -1,1 +1,104 @@
 
+name: Build RB Fresh Mart APK
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create and build the app
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p app/src/main/java/com/rbfreshmart/dashboard
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'RBFreshMart'
+          include ':app'
+          EOF
+
+          echo 'android.useAndroidX=true' > gradle.properties
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+              namespace 'com.rbfreshmart.dashboard'
+              compileSdk 35
+              buildToolsVersion '35.0.0'
+              defaultConfig {
+                  applicationId 'com.rbfreshmart.dashboard'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          dependencies { implementation 'androidx.browser:browser:1.8.0' }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="RB Fresh Mart"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/rbfreshmart/dashboard/MainActivity.java <<'EOF'
+          package com.rbfreshmart.dashboard;
+
+          import android.app.Activity;
+          import android.content.ActivityNotFoundException;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.widget.Toast;
+          import androidx.browser.customtabs.CustomTabsIntent;
+
+          public final class MainActivity extends Activity {
+              private static final Uri DASHBOARD = Uri.parse(
+                  "https://rbfreshmart.m.frappe.cloud/desk/accounts/rb-business-dashboard");
+
+              @Override protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  try {
+                      new CustomTabsIntent.Builder().setShowTitle(true).build()
+                          .launchUrl(this, DASHBOARD);
+                  } catch (ActivityNotFoundException e) {
+                      Toast.makeText(this, "Install a web browser to open RB Fresh Mart.",
+                          Toast.LENGTH_LONG).show();
+                  }
+                  finish();
+              }
+          }
+          EOF
+
+          gradle --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk RB-Fresh-Mart.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RB-Fresh-Mart-APK
+          path: RB-Fresh-Mart.apk
